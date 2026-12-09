@@ -58,6 +58,30 @@ The charm supports integrations with ingress/proxy services using the `ingress` 
 ❯ curl -k -H "Host: transitions.internal" https://<haproxy-ip>/<model-name>-ubuntu-transition-tracker
 ```
 
+## Integrating with COS
+
+The charm provides a `cos-agent` endpoint for the
+[Canonical Observability Stack](https://canonical.com/observability). Relate it to the
+`opentelemetry-collector` subordinate, which collects the machine metrics and logs and
+forwards them to COS:
+
+```bash
+❯ juju deploy opentelemetry-collector --channel 0.130/stable
+❯ juju integrate ubuntu-transition-tracker:cos-agent opentelemetry-collector:cos-agent
+```
+
+The collector then needs to be related to the COS offers (for example
+`send-remote-write` to Mimir and `send-loki-logs` to Loki).
+
+At the end of each run, `ubuntu-transition-tracker.service` writes its result, duration
+and last success time as Prometheus metrics, which nginx serves on `localhost:9180/metrics`
+for the collector to scrape. If nginx is down, the scrape fails and the generic `HostDown`
+alert fires.
+
+Host metrics (CPU, memory, disk) come from the node-exporter run by the collector and are
+labelled with the collector's application (`opentelemetry-collector`), together with its own
+host dashboards and alerts.
+
 ## Testing
 
 There are unit tests which can be run directly without influence to

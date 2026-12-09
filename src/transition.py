@@ -37,6 +37,10 @@ FAVICON_PATH = WWWDIR / "favicon.ico"
 
 NGINX_SITE_CONFIG_PATH = Path("/etc/nginx/conf.d/transition.conf")
 
+# Written by src/script/transition-metrics and served by nginx; both must match these values.
+METRICS_PORT = 9180
+METRICS_FILE = Path("/var/lib/ubuntu-transition-tracker/metrics")
+
 
 class Transition:
     """Represent a transition instance in the workload."""
@@ -130,6 +134,10 @@ class Transition:
 
         try:
             shutil.copy("src/script/syncmirror", "/usr/bin")
+            shutil.copy("src/script/transition-metrics", "/usr/bin")
+            # An empty metrics page until the first run ends keeps the scrape (and `up`) healthy.
+            os.makedirs(METRICS_FILE.parent, exist_ok=True)
+            METRICS_FILE.touch(exist_ok=True)
             shutil.copy("src/nginx/transition.conf", NGINX_SITE_CONFIG_PATH)
             # Ben doesn't produce a favicon so adding one for Ubuntu
             os.makedirs(WWWDIR, exist_ok=True)
@@ -142,6 +150,10 @@ class Transition:
         # Remove default nginx configuration
         Path("/etc/nginx/sites-enabled/default").unlink(missing_ok=True)
         logger.debug("Nginx default configuration removed")
+
+        # On upgrade nginx is already running and would keep the previous configuration.
+        systemd.service_reload("nginx", restart_on_failure=True)
+        logger.debug("Nginx configuration reloaded")
 
     def start(self):
         """Restart the transition services."""
@@ -193,6 +205,7 @@ class Transition:
         service_txt += systemd_proxy
         (systemd_unit_location / "ubuntu-transition-tracker.service").write_text(service_txt)
         (systemd_unit_location / "ubuntu-transition-tracker.timer").write_text(timer_txt)
+        systemd.daemon_reload()
         logger.debug("Systemd units created")
 
         try:

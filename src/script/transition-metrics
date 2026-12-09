@@ -1,0 +1,49 @@
+#!/bin/bash
+# Record the outcome of ubuntu-transition-tracker.service runs as Prometheus metrics.
+# Called by the service with "start" (ExecStartPre) and "stop" (ExecStopPost); nginx
+# serves the resulting file on localhost for the opentelemetry-collector to scrape.
+set -eu
+
+# systemd sets STATE_DIRECTORY from the unit's StateDirectory=.
+STATE_DIR=${STATE_DIRECTORY:-/var/lib/ubuntu-transition-tracker}
+METRICS_FILE="$STATE_DIR/metrics"
+
+mkdir -p "$STATE_DIR"
+now=$(date +%s)
+
+case "${1:-}" in
+start)
+    echo "$now" > "$STATE_DIR/run-start"
+    ;;
+stop)
+    # systemd sets SERVICE_RESULT for ExecStopPost commands.
+    success=0
+    if [ "${SERVICE_RESULT:-}" = "success" ]; then
+        success=1
+        echo "$now" > "$STATE_DIR/last-success"
+    fi
+    start=$(cat "$STATE_DIR/run-start" 2>/dev/null || echo "$now")
+
+    {
+        echo "# HELP transition_tracker_last_run_timestamp_seconds When the last report run ended."
+        echo "# TYPE transition_tracker_last_run_timestamp_seconds gauge"
+        echo "transition_tracker_last_run_timestamp_seconds $now"
+        echo "# HELP transition_tracker_last_run_success Whether the last report run succeeded."
+        echo "# TYPE transition_tracker_last_run_success gauge"
+        echo "transition_tracker_last_run_success $success"
+        echo "# HELP transition_tracker_last_run_duration_seconds How long the last report run took."
+        echo "# TYPE transition_tracker_last_run_duration_seconds gauge"
+        echo "transition_tracker_last_run_duration_seconds $((now - start))"
+        if [ -s "$STATE_DIR/last-success" ]; then
+            echo "# HELP transition_tracker_last_success_timestamp_seconds When the last successful report run ended."
+            echo "# TYPE transition_tracker_last_success_timestamp_seconds gauge"
+            echo "transition_tracker_last_success_timestamp_seconds $(cat "$STATE_DIR/last-success")"
+        fi
+    } > "$METRICS_FILE.tmp"
+    mv "$METRICS_FILE.tmp" "$METRICS_FILE"
+    ;;
+*)
+    echo "Usage: $0 start|stop" >&2
+    exit 1
+    ;;
+esac
