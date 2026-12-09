@@ -73,10 +73,11 @@ forwards them to COS:
 The collector then needs to be related to the COS offers (for example
 `send-remote-write` to Mimir and `send-loki-logs` to Loki).
 
-At the end of each run, `ubuntu-transition-tracker.service` writes its result, duration
-and last success time as Prometheus metrics, which nginx serves on `localhost:9180/metrics`
-for the collector to scrape. If nginx is down, the scrape fails and the generic `HostDown`
-alert fires.
+The charm ships a Grafana dashboard (`src/grafana_dashboards/`) and alert rules
+(`src/prometheus_alert_rules/`) about the report generation job. At the end of each run,
+`ubuntu-transition-tracker.service` writes its result, duration and last success time as
+Prometheus metrics, which nginx serves on `localhost:9180/metrics` for the collector to scrape.
+If nginx is down, the scrape fails and the generic `HostDown` alert fires.
 
 Host metrics (CPU, memory, disk) come from the node-exporter run by the collector and are
 labelled with the collector's application (`opentelemetry-collector`), together with its own

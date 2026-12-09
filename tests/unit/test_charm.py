@@ -229,3 +229,10 @@ def test_cos_agent_relation_publishes_unit_data(ctx):
     [scrape_job] = cos_config["metrics_scrape_jobs"]
     assert scrape_job["static_configs"] == [{"targets": ["localhost:9180"]}]
     assert scrape_job["metrics_path"] == "/metrics"
+    alert_names = {
+        rule["alert"]
+        for group in cos_config["metrics_alert_rules"]["groups"]
+        for rule in group["rules"]
+    }
+    assert "TransitionTrackerReportFailed" in alert_names
+    assert len(cos_config["dashboards"]) == 1
