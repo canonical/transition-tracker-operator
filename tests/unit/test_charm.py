@@ -7,6 +7,7 @@ These tests only cover those methods that do not require internet access,
 and do not attempt to manipulate the underlying machine.
 """
 
+import json
 from subprocess import CalledProcessError
 from unittest.mock import PropertyMock, patch
 
@@ -21,6 +22,7 @@ from ops.testing import (
     Network,
     Relation,
     State,
+    SubordinateRelation,
     TCPPort,
 )
 
@@ -211,3 +213,26 @@ def test_get_external_url_ingress_url(configure_mock, ctx):
     out = ctx.run(ctx.on.config_changed(), state)
     assert out.unit_status == ActiveStatus()
     configure_mock.assert_called_once_with("https://ingress.example.com/")
+
+
+def test_cos_agent_relation_publishes_unit_data(ctx):
+    """Test that the charm publishes its COS data to the related collector."""
+    cos_agent_relation = SubordinateRelation(
+        endpoint="cos-agent",
+        interface="cos_agent",
+        remote_app_name="opentelemetry-collector",
+    )
+    state = State(leader=True, relations={cos_agent_relation})
+    out = ctx.run(ctx.on.relation_joined(cos_agent_relation), state)
+    unit_data = out.get_relation(cos_agent_relation.id).local_unit_data
+    cos_config = json.loads(unit_data["config"])
+    [scrape_job] = cos_config["metrics_scrape_jobs"]
+    assert scrape_job["static_configs"] == [{"targets": ["localhost:9180"]}]
+    assert scrape_job["metrics_path"] == "/metrics"
+    alert_names = {
+        rule["alert"]
+        for group in cos_config["metrics_alert_rules"]["groups"]
+        for rule in group["rules"]
+    }
+    assert "TransitionTrackerReportFailed" in alert_names
+    assert len(cos_config["dashboards"]) == 1

@@ -5,6 +5,11 @@ Description=Ubuntu Transition Tracker
 Type=oneshot
 # Specifying the user is required, the service errors out without it
 User=root
+StateDirectory=ubuntu-transition-tracker
+# Tags the output of every command below, for src/rsyslog/30-ubuntu-transition-tracker.conf.
+SyslogIdentifier=ubuntu-transition-tracker
+ExecStartPre=transition-metrics start
 ExecStartPre=/bin/rm -f /srv/transitions/transition-tracker/ben.lock
 ExecStartPre=syncmirror
 ExecStart=/srv/transitions/transition-tracker/config/go
+ExecStopPost=transition-metrics stop

@@ -11,9 +11,10 @@ from subprocess import CalledProcessError
 
 import ops
 from charmlibs.apt import PackageError, PackageNotFoundError
+from charms.grafana_agent.v0.cos_agent import COSAgentProvider
 from charms.traefik_k8s.v2.ingress import IngressPerAppRequirer as IngressRequirer
 
-from transition import Transition
+from transition import METRICS_PORT, Transition
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,9 @@ class UbuntuTransitionCharm(ops.CharmBase):
         super().__init__(framework)
 
         self.ingress = IngressRequirer(self, port=PORT, strip_prefix=True, relation_name="ingress")
+        self.cos_agent = COSAgentProvider(
+            self, metrics_endpoints=[{"path": "/metrics", "port": METRICS_PORT}]
+        )
 
         self.framework.observe(self.on.install, self._on_install)
         self.framework.observe(self.on.start, self._on_start)
