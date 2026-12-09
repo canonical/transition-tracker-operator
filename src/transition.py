@@ -20,8 +20,10 @@ PACKAGES = [
     "ben",
     "dctrl-tools",
     "git",
+    "logrotate",
     "nginx-light",
     "rsync",
+    "rsyslog",
 ]
 
 SRVDIR = Path("/srv/transitions/transition-tracker")
@@ -36,6 +38,8 @@ WWWDIR = Path("/srv/transitions/www")
 FAVICON_PATH = WWWDIR / "favicon.ico"
 
 NGINX_SITE_CONFIG_PATH = Path("/etc/nginx/conf.d/transition.conf")
+RSYSLOG_CONFIG_PATH = Path("/etc/rsyslog.d/30-ubuntu-transition-tracker.conf")
+LOGROTATE_CONFIG_PATH = Path("/etc/logrotate.d/ubuntu-transition-tracker")
 
 # Written by src/script/transition-metrics and served by nginx; both must match these values.
 METRICS_PORT = 9180
@@ -139,6 +143,8 @@ class Transition:
             os.makedirs(METRICS_FILE.parent, exist_ok=True)
             METRICS_FILE.touch(exist_ok=True)
             shutil.copy("src/nginx/transition.conf", NGINX_SITE_CONFIG_PATH)
+            shutil.copy("src/rsyslog/30-ubuntu-transition-tracker.conf", RSYSLOG_CONFIG_PATH)
+            shutil.copy("src/logrotate/ubuntu-transition-tracker", LOGROTATE_CONFIG_PATH)
             # Ben doesn't produce a favicon so adding one for Ubuntu
             os.makedirs(WWWDIR, exist_ok=True)
             shutil.copy("src/favicon.ico", FAVICON_PATH)
@@ -154,6 +160,10 @@ class Transition:
         # On upgrade nginx is already running and would keep the previous configuration.
         systemd.service_reload("nginx", restart_on_failure=True)
         logger.debug("Nginx configuration reloaded")
+
+        # rsyslog only re-reads its configuration on restart.
+        systemd.service_restart("rsyslog")
+        logger.debug("Rsyslog restarted")
 
     def start(self):
         """Restart the transition services."""

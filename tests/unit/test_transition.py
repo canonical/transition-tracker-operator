@@ -9,11 +9,18 @@ from unittest.mock import call, patch
 
 import pytest
 
-from transition import FAVICON_PATH, NGINX_SITE_CONFIG_PATH, Transition
+from transition import (
+    FAVICON_PATH,
+    LOGROTATE_CONFIG_PATH,
+    NGINX_SITE_CONFIG_PATH,
+    RSYSLOG_CONFIG_PATH,
+    Transition,
+)
 
 METRICS_SCRIPT = Path(__file__).parents[2] / "src" / "script" / "transition-metrics"
 
 
+@patch("transition.systemd.service_restart")
 @patch("transition.systemd.service_reload")
 @patch("transition.METRICS_FILE")
 @patch("transition.os.makedirs")
@@ -29,6 +36,7 @@ def test_install_updates_charm_files_on_upgrade(
     makedirs_mock,
     metrics_file_mock,
     service_reload_mock,
+    service_restart_mock,
 ):
     srvdir_mock.is_dir.return_value = True
 
@@ -40,9 +48,12 @@ def test_install_updates_charm_files_on_upgrade(
     copy_mock.assert_any_call("src/script/transition-metrics", "/usr/bin")
     copy_mock.assert_any_call("src/nginx/transition.conf", NGINX_SITE_CONFIG_PATH)
     copy_mock.assert_any_call("src/favicon.ico", FAVICON_PATH)
+    copy_mock.assert_any_call("src/rsyslog/30-ubuntu-transition-tracker.conf", RSYSLOG_CONFIG_PATH)
+    copy_mock.assert_any_call("src/logrotate/ubuntu-transition-tracker", LOGROTATE_CONFIG_PATH)
     unlink_mock.assert_called_once_with(missing_ok=True)
     metrics_file_mock.touch.assert_called_once_with(exist_ok=True)
     service_reload_mock.assert_called_once_with("nginx", restart_on_failure=True)
+    service_restart_mock.assert_called_once_with("rsyslog")
 
 
 @patch("transition.systemd")

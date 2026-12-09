@@ -83,6 +83,10 @@ Host metrics (CPU, memory, disk) come from the node-exporter run by the collecto
 labelled with the collector's application (`opentelemetry-collector`), together with its own
 host dashboards and alerts.
 
+The output of each report run goes to the journal and, through rsyslog, to
+`/var/log/ubuntu-transition-tracker.log`, which the collector ships to Loki. Like the host
+metrics, these logs are labelled with the collector's application.
+
 ## Testing
 
 There are unit tests which can be run directly without influence to

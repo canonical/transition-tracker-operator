@@ -57,3 +57,17 @@ def test_metrics(juju: jubilant.Juju):
 
     with pytest.raises(requests.exceptions.ConnectionError):
         requests.get(f"http://{address(juju)}:9180/metrics", timeout=15)
+
+
+def test_logs(juju: jubilant.Juju):
+    """Check the report run output goes to its own log file instead of syslog."""
+    wait_oneshot_finished(
+        juju, unit="transition-tracker/0", service="ubuntu-transition-tracker.service"
+    )
+    log = juju.ssh("transition-tracker/0", "sudo cat /var/log/ubuntu-transition-tracker.log")
+    assert "ubuntu-transition-tracker" in log
+    in_syslog = juju.ssh(
+        "transition-tracker/0",
+        "sudo grep -cE ' ubuntu-transition-tracker(\\[|:)' /var/log/syslog || true",
+    )
+    assert in_syslog.strip() == "0"
