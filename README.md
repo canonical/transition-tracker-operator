@@ -98,6 +98,8 @@ The collector then needs its `send-traces` endpoint related to Tempo (or to the 
 `otelcol-receive-traces` offer). The traces carry `service.name=ubuntu-transition-tracker`,
 without the `-charm` suffix the collector looks for, so they are sampled at the
 collector's `tracing_sampling_rate_workload` (1% by default).
+When Tempo sends span metrics to Mimir, the dashboard also shows the duration, calls and
+errors of the charm event handlers.
 
 ## Testing
 

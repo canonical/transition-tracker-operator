@@ -1,6 +1,6 @@
 {
   "title": "Ubuntu Transition Tracker",
-  "description": "Report generation health for the ubuntu-transition-tracker charm, from the metrics the charm writes after each run.",
+  "description": "Report generation health for the ubuntu-transition-tracker charm, from the metrics the charm writes after each run, and charm event handler stats from its traces.",
   "tags": [
     "transition-tracker"
   ],
@@ -330,6 +330,103 @@
           },
           "expr": "max by (juju_model, juju_model_uuid, juju_application, juju_unit, step) (transition_tracker_last_run_step_duration_seconds)",
           "legendFormat": "{{juju_model}}/{{juju_unit}} {{step}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Charm event handler duration (p95)",
+      "description": "95th percentile duration of the charm event handlers over the last hour. From Tempo span metrics, needs the charm-tracing relation. These series carry Tempo's juju labels, so leave the juju dropdowns on All.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 22
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheusds}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheusds}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (service, span_name, le) (rate(traces_spanmetrics_latency_bucket{span_name=~\".+: UbuntuTransitionCharm\"}[1h])))",
+          "legendFormat": "{{service}} {{span_name}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Charm event handler calls",
+      "description": "Charm event handler calls and errors over the last hour. From Tempo span metrics, needs the charm-tracing relation. These series carry Tempo's juju labels, so leave the juju dropdowns on All.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 22
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheusds}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheusds}"
+          },
+          "expr": "sum by (service, span_name) (increase(traces_spanmetrics_calls_total{span_name=~\".+: UbuntuTransitionCharm\"}[1h]))",
+          "legendFormat": "{{service}} {{span_name}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheusds}"
+          },
+          "expr": "sum by (service, span_name) (increase(traces_spanmetrics_calls_total{span_name=~\".+: UbuntuTransitionCharm\", status_code=\"STATUS_CODE_ERROR\"}[1h]))",
+          "legendFormat": "{{service}} {{span_name}} errors"
         }
       ]
     }
