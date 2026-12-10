@@ -75,7 +75,8 @@ The collector then needs to be related to the COS offers (for example
 
 The charm ships a Grafana dashboard (`src/grafana_dashboards/`) and alert rules
 (`src/prometheus_alert_rules/`) about the report generation job. At the end of each run,
-`ubuntu-transition-tracker.service` writes its result, duration and last success time as
+`ubuntu-transition-tracker.service` writes its result, duration (in total and per step:
+`syncmirror`, then `report`) and last success time as
 Prometheus metrics, which nginx serves on `localhost:9180/metrics` for the collector to scrape.
 If nginx is down, the scrape fails and the generic `HostDown` alert fires.
 

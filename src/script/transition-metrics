@@ -1,7 +1,8 @@
 #!/bin/bash
 # Record the outcome of ubuntu-transition-tracker.service runs as Prometheus metrics.
-# Called by the service with "start" (ExecStartPre) and "stop" (ExecStopPost); nginx
-# serves the resulting file on localhost for the opentelemetry-collector to scrape.
+# Called by the service with "start" (ExecStartPre) and "stop" (ExecStopPost), and wraps
+# each step of the run with "step <name> <command...>" to time it; nginx serves the
+# resulting file on localhost for the opentelemetry-collector to scrape.
 set -eu
 
 # systemd sets STATE_DIRECTORY from the unit's StateDirectory=.
@@ -14,6 +15,18 @@ now=$(date +%s)
 case "${1:-}" in
 start)
     echo "$now" > "$STATE_DIR/run-start"
+    rm -f "$STATE_DIR"/step-*
+    ;;
+step)
+    name=${2:-}
+    if [[ ! "$name" =~ ^[a-z_]+$ ]] || [ $# -lt 3 ]; then
+        echo "Usage: $0 step <name> <command...>" >&2
+        exit 1
+    fi
+    shift 2
+    if "$@"; then rc=0; else rc=$?; fi
+    echo "$(($(date +%s) - now))" > "$STATE_DIR/step-$name"
+    exit "$rc"
     ;;
 stop)
     # systemd sets SERVICE_RESULT for ExecStopPost commands.
@@ -39,11 +52,19 @@ stop)
             echo "# TYPE transition_tracker_last_success_timestamp_seconds gauge"
             echo "transition_tracker_last_success_timestamp_seconds $(cat "$STATE_DIR/last-success")"
         fi
+        steps=("$STATE_DIR"/step-*)
+        if [ -e "${steps[0]}" ]; then
+            echo "# HELP transition_tracker_last_run_step_duration_seconds How long each step of the last report run took."
+            echo "# TYPE transition_tracker_last_run_step_duration_seconds gauge"
+            for step in "${steps[@]}"; do
+                echo "transition_tracker_last_run_step_duration_seconds{step=\"${step##*/step-}\"} $(cat "$step")"
+            done
+        fi
     } > "$METRICS_FILE.tmp"
     mv "$METRICS_FILE.tmp" "$METRICS_FILE"
     ;;
 *)
-    echo "Usage: $0 start|stop" >&2
+    echo "Usage: $0 start|step|stop" >&2
     exit 1
     ;;
 esac

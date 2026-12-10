@@ -66,6 +66,7 @@ def test_setup_systemd_units_reloads_systemd_before_enabling_timer(
 
     service_txt = write_text_mock.call_args_list[0].args[0]
     assert "ExecStopPost=transition-metrics stop" in service_txt
+    assert "ExecStart=transition-metrics step report " in service_txt
     assert systemd_mock.mock_calls == [
         call.daemon_reload(),
         call.service_enable("--now", "ubuntu-transition-tracker.timer"),
@@ -127,7 +128,33 @@ def test_metrics_script_failed_run_keeps_last_success(tmp_path):
     assert metrics["transition_tracker_last_success_timestamp_seconds"] == last_success
 
 
-@pytest.mark.parametrize("args", [(), ("bogus",)])
+def test_metrics_script_records_step_durations(tmp_path):
+    _run_metrics_script(tmp_path, "start")
+    failed = _run_metrics_script(tmp_path, "step", "syncmirror", "sh", "-c", "exit 3")
+    succeeded = _run_metrics_script(tmp_path, "step", "report", "true")
+    _run_metrics_script(tmp_path, "stop", service_result="exit-code")
+
+    assert failed.returncode == 3
+    assert succeeded.returncode == 0
+    metrics = _read_metrics(tmp_path)
+    assert 'transition_tracker_last_run_step_duration_seconds{step="syncmirror"}' in metrics
+    assert 'transition_tracker_last_run_step_duration_seconds{step="report"}' in metrics
+
+
+def test_metrics_script_forgets_steps_of_previous_runs(tmp_path):
+    _run_metrics_script(tmp_path, "start")
+    _run_metrics_script(tmp_path, "step", "report", "true")
+    _run_metrics_script(tmp_path, "stop", service_result="success")
+
+    _run_metrics_script(tmp_path, "start")
+    _run_metrics_script(tmp_path, "stop", service_result="exit-code")
+
+    assert not any("step_duration" in name for name in _read_metrics(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "args", [(), ("bogus",), ("step",), ("step", "report"), ("step", "Bad-Name", "true")]
+)
 def test_metrics_script_rejects_unknown_command(tmp_path, args):
     result = _run_metrics_script(tmp_path, *args)
 
