@@ -8,6 +8,7 @@ and do not attempt to manipulate the underlying machine.
 """
 
 import json
+from pathlib import Path
 from subprocess import CalledProcessError
 from unittest.mock import PropertyMock, patch
 
@@ -236,3 +237,27 @@ def test_cos_agent_relation_publishes_unit_data(ctx):
     }
     assert "TransitionTrackerReportFailed" in alert_names
     assert len(cos_config["dashboards"]) == 1
+
+
+def test_charm_tracing_relation_requests_otlp_http(ctx):
+    """Test that the charm asks the tracing provider for an OTLP HTTP endpoint."""
+    tracing_relation = Relation(endpoint="charm-tracing", interface="tracing")
+    state = State(leader=True, relations={tracing_relation})
+    out = ctx.run(ctx.on.relation_created(tracing_relation), state)
+    app_data = out.get_relation(tracing_relation.id).local_app_data
+    assert json.loads(app_data["receivers"]) == ["otlp_http"]
+
+
+def test_dashboard_span_metrics_select_charm_handlers():
+    """Test that the span metrics panels select the handler spans of this charm class."""
+    dashboard_path = Path(__file__).parents[2] / "src/grafana_dashboards/transition-tracker.json"
+    dashboard = json.loads(dashboard_path.read_text())
+    exprs = [
+        target["expr"]
+        for panel in dashboard["panels"]
+        for target in panel.get("targets", [])
+        if "traces_spanmetrics" in target["expr"]
+    ]
+    assert exprs
+    for expr in exprs:
+        assert f'span_name=~".+: {UbuntuTransitionCharm.__name__}"' in expr

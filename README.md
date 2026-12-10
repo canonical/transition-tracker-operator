@@ -75,7 +75,8 @@ The collector then needs to be related to the COS offers (for example
 
 The charm ships a Grafana dashboard (`src/grafana_dashboards/`) and alert rules
 (`src/prometheus_alert_rules/`) about the report generation job. At the end of each run,
-`ubuntu-transition-tracker.service` writes its result, duration and last success time as
+`ubuntu-transition-tracker.service` writes its result, duration (in total and per step:
+`syncmirror`, then `report`) and last success time as
 Prometheus metrics, which nginx serves on `localhost:9180/metrics` for the collector to scrape.
 If nginx is down, the scrape fails and the generic `HostDown` alert fires.
 
@@ -86,6 +87,19 @@ host dashboards and alerts.
 The output of each report run goes to the journal and, through rsyslog, to
 `/var/log/ubuntu-transition-tracker.log`, which the collector ships to Loki. Like the host
 metrics, these logs are labelled with the collector's application.
+
+The charm can also send traces of its own hooks to Tempo, through the collector:
+
+```bash
+❯ juju integrate ubuntu-transition-tracker:charm-tracing opentelemetry-collector:receive-traces
+```
+
+The collector then needs its `send-traces` endpoint related to Tempo (or to the COS
+`otelcol-receive-traces` offer). The traces carry `service.name=ubuntu-transition-tracker`,
+without the `-charm` suffix the collector looks for, so they are sampled at the
+collector's `tracing_sampling_rate_workload` (1% by default).
+When Tempo sends span metrics to Mimir, the dashboard also shows the duration, calls and
+errors of the charm event handlers.
 
 ## Testing
 

@@ -31,6 +31,7 @@ class UbuntuTransitionCharm(ops.CharmBase):
         self.cos_agent = COSAgentProvider(
             self, metrics_endpoints=[{"path": "/metrics", "port": METRICS_PORT}]
         )
+        self.tracing = ops.tracing.Tracing(self, tracing_relation_name="charm-tracing")
 
         self.framework.observe(self.on.install, self._on_install)
         self.framework.observe(self.on.start, self._on_start)
