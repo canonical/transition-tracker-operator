@@ -52,6 +52,10 @@ requires:
     interface: ingress
     limit: 1
     optional: true
+  charm-tracing:
+    interface: tracing
+    limit: 1
+    optional: true
 
 provides:
   cos-agent:

@@ -87,6 +87,17 @@ The output of each report run goes to the journal and, through rsyslog, to
 `/var/log/ubuntu-transition-tracker.log`, which the collector ships to Loki. Like the host
 metrics, these logs are labelled with the collector's application.
 
+The charm can also send traces of its own hooks to Tempo, through the collector:
+
+```bash
+❯ juju integrate ubuntu-transition-tracker:charm-tracing opentelemetry-collector:receive-traces
+```
+
+The collector then needs its `send-traces` endpoint related to Tempo (or to the COS
+`otelcol-receive-traces` offer). The traces carry `service.name=ubuntu-transition-tracker`,
+without the `-charm` suffix the collector looks for, so they are sampled at the
+collector's `tracing_sampling_rate_workload` (1% by default).
+
 ## Testing
 
 There are unit tests which can be run directly without influence to

@@ -3,7 +3,7 @@ name = "transition-tracker-operator"
 version = "0.1.0"
 requires-python = ">=3.10"
 
-dependencies = ["charmlibs-apt~=1.0", "charmlibs-systemd~=1.0", "cosl>=0.0.50", "ops", "pydantic"]
+dependencies = ["charmlibs-apt~=1.0", "charmlibs-systemd~=1.0", "cosl>=0.0.50", "ops[tracing]", "pydantic"]
 
 [dependency-groups]
 lint = [

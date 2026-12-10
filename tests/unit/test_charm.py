@@ -236,3 +236,12 @@ def test_cos_agent_relation_publishes_unit_data(ctx):
     }
     assert "TransitionTrackerReportFailed" in alert_names
     assert len(cos_config["dashboards"]) == 1
+
+
+def test_charm_tracing_relation_requests_otlp_http(ctx):
+    """Test that the charm asks the tracing provider for an OTLP HTTP endpoint."""
+    tracing_relation = Relation(endpoint="charm-tracing", interface="tracing")
+    state = State(leader=True, relations={tracing_relation})
+    out = ctx.run(ctx.on.relation_created(tracing_relation), state)
+    app_data = out.get_relation(tracing_relation.id).local_app_data
+    assert json.loads(app_data["receivers"]) == ["otlp_http"]
